@@ -1,8 +1,8 @@
 #!/bin/bash
 
 API_URL="http://10.10.10.2:3000"
-COOKIE_FILE="/volume2/dev/data/api-secrets/musicAPI/netease_cookie.txt"
-BACKUP_DIR="/volume2/dev/data/api-secrets/backup"
+COOKIE_FILE="/volume2/dev/data/api-secrets/nas/musicAPI/netease_cookie.txt"
+BACKUP_DIR="/volume2/dev/data/api-secrets/nas/backup"
 LOG_FILE="/volume2/dev/shell/logs/netease_refresh.log"
 
 log() {
