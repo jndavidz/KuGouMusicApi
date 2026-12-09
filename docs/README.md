@@ -199,6 +199,24 @@
 170. [`批量查询概念版会员产品（YVipInfo）`](#批量查询概念版会员产品yvinfo)
 171. [`发送私信`](#发送私信)
 172. [`获取私信会话历史`](#获取私信会话历史)
+173. [`发现页推荐卡片（批量代理）`](#发现页推荐卡片批量代理)
+174. [`发现页单卡片推荐`](#发现页单卡片推荐)
+175. [`曲风盲盒·随机心动`](#曲风盲盒随机心动)
+176. [`频道推荐（概念版发现页）`](#频道推荐概念版发现页)
+177. [`概念版听歌等级榜（含听歌经验倍率）`](#概念版听歌等级榜含听歌经验倍率)
+178. [`概念版会员结构查询（v1，含成长值）`](#概念版会员结构查询v1含成长值)
+179. [`概念版会员体系与听歌经验倍率速查`](#概念版会员体系与听歌经验倍率速查)
+180. [`概念实验室`](#概念实验室)
+181. [`长音频推荐（概念版发现页）`](#长音频推荐概念版发现页)
+182. [`概念版听歌排行（周榜/总榜）`](#概念版听歌排行周榜总榜)
+183. [`概念版听歌排行总数与封面`](#概念版听歌排行总数与封面)
+184. [`概念版听歌历史云同步上传`](#概念版听歌历史云同步上传)
+185. [`概念版听歌历史云同步拉取`](#概念版听歌历史云同步拉取)
+186. [`概念新歌速递`](#概念新歌速递)
+187. [`概念版 - AI 免费听（页面）`](#概念版---ai-免费听页面)
+188. [`概念版 - 免费听（旧路由，兼容保留）`](#概念版---免费听旧路由兼容保留)
+189. [`概念版 - AI 免费听（场景取歌）`](#概念版---ai-免费听场景取歌)
+190. [`概念版 - AI 免费听（红心Radio / 小众Radio 取歌）`](#概念版---ai-免费听红心radio--小众radio-取歌)
 
 ### 安装
 
@@ -306,6 +324,20 @@ $ set HOST=127.0.0.1 && npm run dev
 !> 文档可能会有缓存 , 如果文档版本和 github 上的版本不一致,请清除缓存再查看
 
 #### 更新记录
+
+26-12-05：新增 `概念版 - AI 免费听（场景取歌）`（`/ai/free/scene/song`）与 `概念版 - AI 免费听（红心Radio / 小众Radio 取歌）`（`/ai/free/radio/song`），补齐免费听页面的场景模式：前者按 `tagid` 取场景歌曲，后者复用私人FM 接口（`mode=normal` / `small`）；基于真机抓包与客户端代码核实，已真实上游验证
+
+26-12-04：新增 `概念版 - AI 免费听（页面）` 接口族（`/ai/free/recommend`、`/ai/free/config`、`/ai/free/scene`、`/ai/free/copywriting`），基于客户端 5.3.21 静态分析 + 真机抓包实证；`概念版 - 免费听`（`/ai/recommend/song`）收敛到同一实现并保留兼容
+
+26-11-30：新增 `概念版听歌排行（周榜/总榜）`、`概念版听歌排行总数与封面`、`概念版听歌历史云同步上传`、`概念版听歌历史云同步拉取` 接口（上传/拉取基于 App `HistoryCloudUploadSongsProtocol` / `HistoryFetchProtocol` 抓包还原，已真实上游验证；与旧 `/playhistory/upload` / `/user/history` 并存）
+
+26-11-29：`概念版听歌等级榜（含听歌经验倍率）` 支持本地构造请求体（还原 H5 页脚本加密），仅需登录态即可调用，无需客户端密文；新增 `rank_type` / `page` / `page_size` 参数，旧密文透传用法保留兼容
+
+26-11-28：添加 `概念版听歌等级榜（含听歌经验倍率）`、`概念版会员结构查询（v1，含成长值）` 接口；新增 `概念版会员体系与听歌经验倍率速查` 说明
+
+26-11-24：`发现页推荐卡片（批量代理）` 支持 `full` 拉全与 `bi_index`/`label`/`album_playlist` 透传；`发现页单卡片推荐` 支持全部 14 张卡片 ID 并透传专用卡参数；修正 `card_size`/`listen` 端点行为说明（`card_size` 超 3 不报错；`listen` 不携带 `card_size`/`card_rank`/`ufeature`，单轮最多 12 个响应）；长音频 `album_playlist` 支持 JSON 字符串
+
+26-11-21：添加 `发现页推荐卡片（批量代理）`、`发现页单卡片推荐`、`曲风盲盒·随机心动`、`频道推荐（概念版发现页）`、`概念实验室`、`长音频推荐（概念版发现页）` 接口；`概念版 - 免费听` 接口支持 `source` 参数
 
 26-09-18：添加 `批量查询概念版会员产品（YVipInfo）` 接口，`歌曲评论` 接口支持 `CMT_VER` 环境变量
 
@@ -2032,6 +2064,112 @@ vip 专属推荐
 
 **调用例子：** `/top/card/youth?card_id=3006`，`/top/card/youth?card_id=3103`，`/top/card/youth?card_id=3103&tagid=9`
 
+### 发现页推荐卡片（批量代理）
+
+说明：酷狗概念版「发现」页推荐卡片流。客户端把每张卡片的真实请求（url/body/method）打包为 `requests` 数组 POST 到批量代理。首次加载用 `youth_recommend` 携带完整卡片列表（服务端每轮最多返回 3 个响应，`card_size` 传 4+ 或 0 同样按 3 处理，不报错）并按卡片权重重排顺序（`data.card_rank`）；滚动加载更多时用 `listen` 每次最多带 3 个待请求卡片，按返回的 `module` 剔除已取卡片直至取满 14 张。`listen` 不带 `card_size`/`card_rank`/`ufeature`，单次最多返回 12 个响应。`data.responses[].body` 为各子接口的原始 JSON 字符串。大部分卡片无需登录即可获取，`3104 频道推荐` 等需登录态。
+
+**可选参数：**
+
+`cards`: 卡片 ID 列表（数组或逗号分隔字符串）。支持：3001 私人专属好歌、3004 小众宝藏佳作、3005 潮流尝鲜、3006 VIP 专属推荐、3007/3014/3032 喜欢这首歌的 TA 也喜欢（3007 需配合 `source_mixsong`）、3101 概念 er 新推、3102 喜欢「xx」的 TA 也喜欢（标签动态标题）、3103 曲风盲盒·随机心动、3104 频道推荐、3105 长音频推荐、3106 概念实验室、3107 AI 免费听；默认全部 14 张（未传 `source_mixsong` 时自动移除 3007，实际 13 张）
+
+`card_size`: 每批卡片数，1-3（默认 3；仅 `youth_recommend` 生效，服务端每轮最多返回 3 个响应，传 4+ 或 0 按 3 处理）
+
+`endpoint`: 代理端点，`youth_recommend`（默认，首次加载）或 `listen`（历史入口/加载更多，不带 `card_size`/`card_rank`/`ufeature`，单次最多 12 个响应）
+
+`full`: 传 `true` 时按客户端行为拉全：首次用指定端点携带完整 `cards`（`youth_recommend` 只回 3 张），后续补拉走 `listen` 每次最多 3 张，全部返回后合并到 `data.responses`，并返回 `data.batch_count`（实际请求轮数）
+
+`parse`: 传 `true` 时把每个 `responses[].body` 解析为对象返回
+
+`source_mixsong` / `tagid` / `u_info`: 透传给各卡片子请求
+
+`bi_index` / `label`: 透传给 3104 频道推荐（默认 `0` / 空）
+
+`album_playlist`: 透传给 3105 长音频的本地专辑播放历史（数组或 JSON 字符串）
+
+`page`: 透传给 3107 AI 免费听页码（默认 1）
+
+`ufeature`: 行为特征串数组（如 `"y_hot|4|1795269731"`），可选
+
+**接口地址：** `/discovery/card/recommend`
+
+**调用例子：** `/discovery/card/recommend?cards=3005,3001,3004&parse=true`，`/discovery/card/recommend?full=true&parse=true`（默认拉全 13 张；带 `source_mixsong` 为 14 张）
+
+**歌曲实体与播放：** 单曲类卡片（3001/3004/3005/3006/3007/3014/3032/3101/3102，以及 3103 的 `tag_list[].song_list`、3107 的 `data.list`）返回的歌曲实体含 `songname`/`filename`、`hash`、`album_audio_id`、`mixsongid`、`album_info { album_id, album_name, publish_date, sizable_cover }`、`authors`、`audio_info { hash, timelength_*, filesize_*, privilege_*, pay_type, trans_param }` 等字段，可直接作为歌曲信息使用。3107 AI 卡片的 hash 位于 `audio_info.hash`（无顶层 `hash`）。播放地址按 `/song/url?hash=&album_id=&album_audio_id=` 获取；VIP 曲目需 VIP 登录态，AI 免费听曲目需先取 Auth 再走 `/song/auth/url` 或 `/song/auth/merge/url`。
+
+### 发现页单卡片推荐
+
+说明：单卡片直连各卡片的子接口（与 [`/top/card/youth`](#歌曲推荐概念版) 同源），按概念版安卓客户端 5.3.21 的固定身份与签名实现，额外支持 3007/3032 卡片。`card_id` 支持全部 14 张卡片；3103/3104/3105/3106/3107 也可分别使用下文专用路由（本接口同样可直连，参数一并透传）。响应按卡片类型区分：歌曲类卡片返回 `data.song_list`（`data.card_info.card_title` 为服务端下发的标题）；3103 返回 `data.tag_list`；3104/3105/3106/3107 分别返回 `data.list`（频道 / 长音频专辑 / 实验室功能项 / AI 推荐歌曲）。
+
+**必选参数：**
+
+`card_id`: 卡片 ID（全部 14 张：3001/3004/3005/3006/3007/3014/3032/3101-3107）
+
+**可选参数：**
+
+`pagesize`: 每页页数（默认按客户端映射：3004/3006 为 10，其余 30；3107 默认 6）
+
+`source_mixsong`: 来源歌曲标识（3007 卡使用，服务端结合最近播放生成推荐）
+
+`tagid` / `u_info`: 透传子请求（可空）
+
+`page`: 3107 AI 免费听页码，默认 1
+
+`bi_index` / `label`: 3104 频道推荐曝光索引与标签过滤
+
+`album_playlist`: 3105 长音频的本地专辑播放历史（数组或 JSON 字符串）
+
+**接口地址：** `/discovery/card/single`
+
+**调用例子：** `/discovery/card/single?card_id=3102`
+
+### 曲风盲盒·随机心动
+
+说明：概念版发现页「曲风盲盒·随机心动」卡片（tag_card_recommend），URL 不带 card_id/pagesize。响应 `data.tag_list` 为多个标签（如「欧美」「日语」），每个标签带 6 首歌曲。
+
+**可选参数：**
+
+`tagid`: 标签 ID（可空，默认服务端随机盲盒）
+
+`source_mixsong` / `u_info`: 透传子请求（可空）
+
+**接口地址：** `/discovery/card/tag`
+
+**调用例子：** `/discovery/card/tag`
+
+### 频道推荐（概念版发现页）
+
+说明：概念版发现页「频道推荐」卡片（get_featured_channel）。需要登录态，匿名调用返回 `error_code=51002`。响应 `data.list` 为频道实体数组。
+
+**可选参数：**
+
+`bi_index`: 卡片曝光索引，默认 `0`
+
+`label`: 频道标签过滤，默认空
+
+**接口地址：** `/discovery/card/channel`
+
+**调用例子：** `/discovery/card/channel?cookie=token=xxx;userid=xxx`
+
+### 概念实验室
+
+说明：概念版发现页「概念实验室」卡片（lab_feature_list，GET 请求）。query 中 `card_id` 固定为 3105，为客户端原样行为。响应 `data.list` 为实验室功能项数组（name/url/redirect 等）。
+
+**接口地址：** `/discovery/card/lab`
+
+**调用例子：** `/discovery/card/lab`
+
+### 长音频推荐（概念版发现页）
+
+说明：概念版发现页长音频卡片（longaudio_recommend）。客户端受 AB 配置门控；请求体为 `{"album_playlist":[...]}`（本地专辑播放历史，无记录时为空数组，服务端正常返回但列表可能为空；每项形如 `{ID,A,F,C,T,TT}`，A=2 时另有 `PP/SP/AP/PT`）。HTTP 传入 JSON 字符串时会自动还原为数组。响应 `data.list` 为长音频专辑数组，`data.album_count` 为总数（`card_info` 不保证下发）。
+
+**可选参数：**
+
+`album_playlist`: 本地专辑播放历史数组（默认空数组；HTTP 调用也可传 JSON 字符串）
+
+**接口地址：** `/discovery/card/longaudio`
+
+**调用例子：** `/discovery/card/longaudio`
+
 ### 获取歌手和专辑图片
 
 说明 : 调用此接口，可以获取歌手和专辑图片.
@@ -2213,9 +2351,54 @@ black_singer：屏蔽歌手, cancel_black_singer：取消屏蔽, update_recommen
 
 `remain_songcnt`: 剩余未播放歌曲数, 默认为 0，大于 4 不返回推荐歌曲，建议
 
+**App 端同步态/会员字段（可选；u_info、vip_type 可自动生成）：**
+
+`playlist_ver`: 播放列表协议版本，App 端固定为 2
+
+`mark_list`: 推荐标记串，首次拉取传空字符串，后续回传上一响应 data.mark_list
+
+`hash_like_list`: 本次会话已红心歌曲的 hash 列表，App 端以 `-` 连接，也可传数组自动拼接（空数组会以空串上报）
+
+`new_sync_point`: 上一次响应 data.sync_point，仅在 action=login 且大于 0 时上报
+
+`client_playlist`: 客户端当前播放队列快照（JSON 数组），查询串可传 JSON 字符串，JSON 请求体可直接传数组，空数组不上报
+
+`fix_playlist` / `recommend_source` / `black_singerid`: App 端同步字段，分别传对应 JSON 数组；非数组值会被忽略（空数组仍会上报）
+
+`is_channel`: 是否电台频道场景，1 为是
+
+`active_swtich`: 被动推荐动作开关，on/off（注意字段名拼写为 swtich；也接受 active_switch 别名）
+
+`recommend_source_locked`: 推荐来源是否锁定，App 端为字符串 0/1，默认 0，按传入类型原样上报
+
+`callerid`: 调用方标识，App 端为字符串 0/1，默认 0，按传入类型原样上报
+
+`vip_flags`: 会员状态位，bit0=音乐包会员，bit1=超级 VIP；非数字值会被忽略
+
+`u_info`: App 端由 token 经 AES-256-CBC/PKCS7 加密（明文为 `{"token":"..."}`）后转 hex；**仅在 `platform=android` 且存在 token 时自动生成**，显式传入优先（空串视为未传）
+
+`uuid`: 设备 uuid，原样透传
+
+`m_type`: 音乐包类型，默认 1；App 非会员为 0；非数字值会回退到默认值
+
+`vip_type`: VIP 类型，显式传入优先；未传时取 cookie 的 vip_type
+
+`area_code`: 地区码，默认 1，按传入类型原样上报
+
 **接口地址：** `/personal/fm`
 
 **调用例子：** `/personal/fm`
+
+**App 首次拉取示例（显式传 platform=android 才会自动生成 u_info）：** `/personal/fm?action=login&platform=android&m_type=0&song_pool_id=0&playlist_ver=2&active_swtich=on&timestamp=1691256061923`
+
+**App 同步播放队列示例（POST JSON，POST 同样需要用 URL 上的 timestamp 绕过 2 分钟缓存）：**
+
+```bash
+curl -X POST "http://127.0.0.1:3000/personal/fm?timestamp=1691256061923" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=xxx;userid=xxx" \
+  -d '{"action":"login","platform":"android","m_type":0,"song_pool_id":0,"new_sync_point":123456789,"playlist_ver":2,"active_swtich":"on","client_playlist":[{"A":1,"T":466,"C":1,"f":32,"h":"XXX","m":123,"s":0}]}'
+```
 
 ### banner
 
@@ -2594,11 +2777,30 @@ fields: 支持多个，每个以逗号分隔，支持的值有：mkv,tags,h264,h
 
 ### 新歌速递
 
-说明：调用此接口，可以获取新歌速递
+说明：调用此接口，可以获取新歌速递（5 个分类 Tab）
+
+**可选参数：**
+
+- `tab`：分类 Tab，`all`=全部（默认）、`chinese`=华语、`eu`=欧美、`korea`=韩国、`japan`=日本；也支持中文值
+- `type`：直接指定 rank_id（兼容旧参数），全部=0、华语=21608、欧美=28、韩国=24045、日本=24047
+- `page`：页码，默认 1
+- `pagesize`：每页条数，默认 100
+- `area_code`：地区码，默认 1
+- `userid`：用户 ID，默认取 cookie.userid
 
 **接口地址：** `/top/song`
 
-**调用例子：** `/top/song`
+**调用例子：**
+
+- `/top/song`（默认全部）
+- `/top/song?tab=japan&page=1&pagesize=100`
+- `/top/song?type=21608`（华语，兼容旧调用）
+
+**注意事项：**
+
+- `total` 为该 Tab 当前总条数，会随新歌上架每日变化；各 Tab 返回条数通常不同（如韩国/日本可能不足 100）。
+- `page=0` 会被服务端归一为第 1 页。
+- `page * pagesize > total` 时，上游返回的 `data` 是**空对象 `{}` 而非空数组 `[]`**，且 `error_code` 仍为 `0`。调用方需先判断 `Array.isArray(body.data)` 再遍历，否则会抛异常。
 
 ### 场景音乐列表
 
@@ -3753,9 +3955,107 @@ const res = await fetch('/audio/match', {
 
 **调用例子：** `/artist/audios/new?id=6539`
 
-### 概念版 - 免费听
+### 概念版 - AI 免费听（页面）
 
-说明：酷狗概念版上的免费听。该接口需要调用 `/song/auth/url` 或 `/song/auth/merge/url`
+说明：酷狗概念版「发现 / 免费听」Tab 的页面接口族，对应客户端 `AIFreeListenFragment` → `AIFreeListenPage`。四个接口均为只读、无需登录（游客可调用），身份固定为概念版（`appid=3116`、`clientver=11621`），签名使用概念版固定盐（与 `platform` 环境变量无关）。切换场景后的两个取歌接口见下两节：场景取歌 `/ai/free/scene/song`、红心Radio / 小众Radio 取歌 `/ai/free/radio/song`。
+
+**列表不含播放地址**：`/ai/free/recommend` 只返回歌曲元数据（`audio_info` 的各类 hash、`album_info`、`authors`、`filesize` 等），播放地址在点播时另行获取。列表项里的 `trans_param.hash_offset.end_ms=60000` 是 60 秒试听切片元数据，不是播放地址。
+
+**歌曲类型**：`data.list[].ai_song_type` 为 `1` 普通歌曲、`2` AI 翻唱、`3` AI 歌曲；三类字段不同，播放取 URL 的链路也不同。
+
+**`card_info`**：`{card_title, card_id:3107}`。`card_title` 随 `source` 变化——`source=2` 为 `免费听`，`source=1` 为 `AI免费听`（多次请求稳定复现）。
+
+**推荐歌曲**
+
+**可选参数：**
+
+`page`：页码，默认 1（最小 1，`0` 返回 `errcode=20010`）
+
+`pagesize`：每页数量，默认 6（App 页面主列表值）；服务端单次上限 30，传 `31/40/50` 静默截断为 30，`>=100` 返回 `20010`
+
+`source`：推荐来源，`2` 页面主列表（默认），`1` 发现页「AI 免费听」卡片（3107，请求体只带 `page/pagesize/source`）；`0/3` 返回 `20010`
+
+`userid`：用户 ID，默认取 cookie；仅 `source=2` 写入请求体（游客 0）
+
+**接口地址：** `/ai/free/recommend`
+
+**调用例子：** `/ai/free/recommend`，`/ai/free/recommend?source=1&pagesize=6`，`/ai/free/recommend?page=2`
+
+**页面配置**
+
+说明：返回 `data.aifreecard`（卡片/入口开关）与 `data.homepage_default_tab`（首页默认 Tab，客户端写入本地偏好 `auto_to_free_listen_tab`）。`homepage_default_tab` 随账号/运营配置变化，实测见过 `0` 与 `1`。
+
+**接口地址：** `/ai/free/config`
+
+**调用例子：** `/ai/free/config`
+
+**场景列表**
+
+说明：返回 `data.scenes[]`，每项含 `scene_id`、`scene_name`、`icon_url`/`home_icon_url`/`home_icon_dark_url`、`tagid`、`sort`。实网 9 个场景；客户端的场景面板会再插入一个本地「默认」项，因此界面共 10 个入口——「默认」没有服务端 `scene_id`，不要从响应里找。列表属运行时配置，`tagid` 与顺序可能随运营调整。`tagid` 为负值的两个场景（红心Radio `-1` / 小众Radio `-2`）不走场景取歌接口，需改用 `/ai/free/radio/song`。
+
+**接口地址：** `/ai/free/scene`
+
+**调用例子：** `/ai/free/scene`
+
+**写歌提示文案**
+
+说明：返回 `data.copywriting_list`（实网 50 条），供「做同款」弹窗的输入框随机取一条作为提示语。该接口只在用户点开「做同款」弹窗时由客户端发起，页面加载不请求。
+
+**接口地址：** `/ai/free/copywriting`
+
+**调用例子：** `/ai/free/copywriting`
+
+> 旧路由 `/ai/recommend/song` 保留兼容（同一上游接口，默认 `pagesize=30`），新接入建议使用 `/ai/free/recommend`。
+
+### 概念版 - AI 免费听（场景取歌）
+
+说明：酷狗概念版「免费听」页面切换到某个场景后拉取的歌曲队列，对应客户端 `GetSceneRadioRecommendProtocol`，上游 `concepts/v1/scene/concept_scene_song`。响应 `data.list[]` 是歌曲实体（含 `hash`/`songname`/`singerinfo`/`album_info`/`audio_info`/`ticket_info` 等），与 `/ai/free/recommend` 的列表项嵌套部分一致、顶层键更多，但没有 `ai_song_type`。`ticket_info{album_audio_id, ticket, open_time}` 是播放票据，取播放地址时随请求带上（`ticket` + `open_time`）。
+
+**没有 `page`**：`pagesize` 表示「本次要几首」，服务端按该值返回（实测 4/5/6 均生效）并按内部游标推进，`data.is_end` 为 1 表示已无更多。客户端进场景先要 6 首，之后每次要 5 首。
+
+**红心Radio / 小众Radio 不走本接口**：二者的 `tagid` 为负值（-1 / -2），上游返回 `errcode=39950`；本服务对 `tagid <= 0` 直接返回参数错误，请改用 `/ai/free/radio/song`。
+
+**必选参数：**
+
+`tagid`：场景标签 ID，取自 `/ai/free/scene` 返回的 `tagid`（不是 `scene_id`），正整数
+
+**可选参数：**
+
+`pagesize`：本次请求数量，默认 5（协议默认值）
+
+**接口地址：** `/ai/free/scene/song`
+
+**调用例子：** `/ai/free/scene/song?tagid=112807`，`/ai/free/scene/song?tagid=88104&pagesize=6`
+
+### 概念版 - AI 免费听（红心Radio / 小众Radio 取歌）
+
+说明：场景面板里「红心Radio」「小众Radio」的取歌接口。二者的 `tagid` 为负值（-1 / -2），不走场景取歌，而是复用酷狗「私人FM」接口（上游 `persnfm.service/v2/personal_recommend`，概念版身份），区别只在 `mode`：红心Radio 为 `normal`，小众Radio 为 `small`。需要登录态才是个性化结果；不带 `token` 时服务端照常返回，但那是未登录的通用推荐。
+
+**取歌是有会话的流程**（与其它免费听接口不同）：先发 `action=login` 取首批歌曲（实测 5 首）；之后每次切歌发 `action=play`，带上上一首的 `hash`/`songid`/`playtime` 与本地剩余数 `remain_songcnt`，服务端只在剩余不足时才在响应里补歌（实测剩余 4 补 5 首，5 与 8 不补）。响应 `data.song_list[]` 是私人FM 的完整歌曲对象，每首带 `tracker_info{auth, module_id, open_time}`，即免费听的播放票据。
+
+**可选参数：**
+
+`mode`：`normal` 红心Radio（默认），`small` 小众Radio
+
+`action`：`login` 取首批歌曲（默认），`play` 切歌时上报并补歌
+
+`remain_songcnt`：本地剩余未播放数，默认 0
+
+`hash` / `songid` / `playtime`：`action=play` 时上一首的 hash（小写）、songid、播放秒数
+
+`cur_mark`：上一批响应的 `data.cur_mark`
+
+`is_overplay`：为真时上送 `is_overplay=1`
+
+`vipType` / `song_pool_id`：VIP 类型（默认取 cookie 的 `vip_type`）、歌曲池 ID（默认 0）
+
+**接口地址：** `/ai/free/radio/song`
+
+**调用例子：** `/ai/free/radio/song`，`/ai/free/radio/song?mode=small`，`/ai/free/radio/song?action=play&hash=…&songid=…&playtime=30&remain_songcnt=4`
+
+### 概念版 - 免费听（旧路由，兼容保留）
+
+说明：酷狗概念版上的免费听推荐流，与 `/ai/free/recommend` 为同一上游接口。响应 `data.list` 为歌曲实体（含 `songname`/`filename`、`album_audio_id`/`mixsongid`、`album_info`、`authors`，hash 位于 `audio_info.hash`），可直接作为歌曲信息使用。
 
 **可选参数：**
 
@@ -3763,9 +4063,11 @@ const res = await fetch('/audio/match', {
 
 `pagesize `: 每页页数, 默认为 30
 
+`source`: 推荐来源，`2` 为 AI 免费听列表（默认）；传 `1` 对应发现页「AI 免费听」卡片（客户端固定 pagesize=6）
+
 **接口地址：** `/ai/recommend/song`
 
-**调用例子：** `/ai/recommend/song`
+**调用例子：** `/ai/recommend/song`，`/ai/recommend/song?source=1&pagesize=6`
 
 ### 组队领取 VIP - 获取本期活动信息（需要登陆，该接口为测试接口，仅限概念版使用）
 
@@ -4061,6 +4363,221 @@ curl -X POST http://127.0.0.1:3000/video/barrage/send \
 ```
 
 > 发送接口会产生真实公开内容。请先用读取接口确认资源 ID，并避免对同一请求进行自动重试。
+
+### 概念版听歌等级榜（含听歌经验倍率）
+
+说明：获取概念版「我的 → 听歌等级」页的榜单（全球年榜 / 省月榜 / 市周榜）与本人听歌经验倍率。登录后调用。
+
+!> 接口来自概念版内嵌 H5 页（mobileCallProtocol 请求族），请求体加密已完整还原，本项目可本地构造 `p` / `params`，只需登录态即可调用（无需客户端密文）。`userid` 必须与 `token` 所属账号一致（否则 `error_code=20018`）；`mid` / `uuid` / `dfid` 服务端不做强校验。
+
+**可选参数：**
+
+`rank_type`：榜单类型，`2`=全球年榜（默认）、`3`=省月榜、`4`=市周榜
+
+`page`：页码（默认 1）
+
+`page_size`：每页条数（默认 30，客户端页面使用 100）
+
+`userid`：用户 id（默认取 cookie 的 `userid`，必须与 token 所属账号一致）
+
+`mid` / `dfid`：设备标识（默认取 cookie，可不传）
+
+`kg_devid`：透传客户端请求头 `KG-DEVID`（设备绑定串，可提高请求成功率）
+
+`p` / `params`：旧用法兼容，传客户端密文则整体透传（一般无需使用）
+
+**接口地址：** `/youth/listen/level/rank`
+
+**调用例子：** `/youth/listen/level/rank?cookie=token%3Dxxx%3Buserid%3D123&rank_type=3&page_size=100`
+
+响应要点：
+
+- `p_speed_info`：倍率档位表 `{p0:"1", p1:"1.5", p2:"2", p3:"2.5"}`，随每份响应下发
+- `p_speed`：本人当前倍率（字符串）；`rank_list[]` 每个条目带各自的 `p_speed` 与完整 `vipinfo`
+- `rank_percent`：本人排名百分位，对应页面「TOP xx%」角标（如 `43` → `TOP43%`），随榜单而异；配套 `rank_distance`（距榜首分数差）、`rank`、`province_id`/`city_id`（行政区划）
+- 三个榜单的识别：全球年榜 `total` 1000（top 分数量级十万+）、省月榜 / 市周榜 `total` 100（top 分数量级递减）；响应 `rank_type` 不足以单独区分榜单，建议结合首条目与分数总量判断。H5 页面本人排名横幅文案写作「你的听歌数据在全球月排名」，与页面 tab 标签「全球年榜」及 tab key `globalYear` 不一致，属产品文案笔误，以 tab 定义为准
+- 响应中大量 `"total":500` 是概念版会员的 `vip_limit_quota`（每日配额），与榜单 `total` 无关
+- 等级线字段：`p_grade` / `p_grade_point` / `p_current_grade_min` / `p_next_grade` / `p_next_grade_point` / `p_next_grade_min` / `p_remain_grade_min`
+- `point`（各榜上榜分数快照）与 `p_current_point`（实时听歌值）分离；`duration` 为播放时长统计，独立于倍率
+
+### 概念版会员结构查询（v1，含成长值）
+
+说明：批量查询用户的会员结构（主站会员 `main_vip_list[]` + 概念版业务会员 `busi_vip_list[]`）。网关 v1 版响应为数组形态，并多出概念版成长体系字段 `svip_level` / `svip_score`；与 `/user/batch/union/vipinfo`（v2，map 形态）并存，需要成长值字段时使用本接口。
+
+**可选参数：**
+
+`useridlist`：用户 id 列表，最多 20 个，可用数组、逗号/空格分隔的字符串或单个数字（默认本人）
+
+`product_type`：`busi_vip_list` 过滤类型，默认 `svip`（可传 `tvip` / `wvip`，空串返回全部）
+
+`busi_type`：业务类型，默认 `concept`
+
+`get_type`：默认 `3`
+
+`kugouid`：当前账号 kugouid（默认取 cookie 的 `userid`）
+
+`clienttoken`：客户端 token（默认取 cookie 的 `token`）
+
+**接口地址：** `/user/batch/union/vipinfo/v1`
+
+**调用例子：** `/user/batch/union/vipinfo/v1?useridlist=123456789,987654321`
+
+### 概念版听歌排行（周榜/总榜）
+
+说明：概念版 App「我的 → 听歌排行」页的榜单数据（抓包协议 `RecentPlayRankProtocol`，`listenservice.kugou.com/v3/get_list`）。与旧的 `/user/listen`（v2 协议）相互独立，两者可并存使用。需登录；userid 必须与 token 所属账号一致，否则上游返回空榜/错误。
+
+**可选参数：**
+
+`type`：`0` 为最近一周榜（默认），`1` 为累计总榜。页面加载会同时请求两种类型。
+
+`userid` / `token`：默认取 cookie；也可单独传入。
+
+`mid` / `dfid`：设备标识，默认取 cookie，可不传。
+
+响应要点：`data.lists[]` 为歌曲列表（含 `listen_count` 听歌次数与歌曲元数据），`data.total_week` / `data.total_history` 分别为周榜与累计榜的歌曲数，`data.listen_total` 为总听歌次数。
+
+**接口地址：** `/youth/listen/rank`
+
+**调用例子：** `/youth/listen/rank?cookie=token%3Dxxx%3Buserid%3D123&type=1`
+
+### 概念版听歌排行总数与封面
+
+说明：概念版「我的 → 听歌排行」页的听歌总数与顶部三张封面（`listenservice.kugou.com/v3/get_listen_total`）。与 `/youth/listen/rank` 使用同一套协议，需登录。
+
+响应：`data.listen_total` 为累计听歌次数，`data.cover` 为逗号分隔的三张封面 URL。
+
+**接口地址：** `/youth/listen/rank/total`
+
+**调用例子：** `/youth/listen/rank/total?cookie=token%3Dxxx%3Buserid%3D123`
+
+### 概念版听歌历史云同步上传
+
+说明：概念版 App「听歌历史 → 云端同步」的上传接口（`HistoryCloudUploadSongsProtocol`，`gateway.kugou.com/playhistory/youth/v1/upload_songs`）。与旧版 `/playhistory/upload`（`playhistory/v1/upload_songs`）走不同网关与协议，两者可并存使用。需登录；userid 必须与 token 所属账号一致。
+
+请求体为 `{songs:[{mxid,ot,pc,op}],userid,token,type}`，query 使用概念版固定盐签名（与 `/youth/listen/rank` 同款）。`songs` 超过 100 条时自动按客户端行为分批串行发送，响应合并 `uploaded_mix_ids` / `upload_result`。
+
+**必选参数（二选一）：**
+
+`songs`：批量记录数组，元素可为 mxid 数字或 `{mxid,ot,pc,op}` 对象（`ot` 秒级，`pc` 播放次数，`op` 1=新增/0=删除）。
+
+`mxid`：单条记录的专辑音乐 id（MixSongID），兼容旧版 `/playhistory/upload` 用法。
+
+**可选参数：**
+
+`ot` / `pc` / `op`：单条用法的默认值（默认当前秒级时间 / 1 / 1）。
+
+`type`：设备类型，默认 `1`（概念版手机端）。
+
+`userid` / `token`：默认取 cookie。
+
+`mid` / `dfid`：设备标识，默认取 cookie，可不传。
+
+响应要点：`data.bp` 为下次同步断点，`data.uploaded_mix_ids` 为已上传的 mxid，`data.upload_result` 为逐条结果。
+
+**接口地址：** `/youth/playhistory/upload`
+
+**调用例子：** `/youth/playhistory/upload?cookie=token%3Dxxx%3Buserid%3D123&mxid=32155307&pc=1`
+
+### 概念版听歌历史云同步拉取
+
+说明：概念版 App「听歌历史 → 云端同步」的拉取接口（`HistoryFetchProtocol`，`gateway.kugou.com/playhistory/youth/v1/get_songs`）。与旧版 `/user/history`（`playhistory/v1/get_songs`）走不同网关与不同协议，和 `/youth/playhistory/upload` 组成完整双向同步。需登录；userid 必须与 token 所属账号一致。
+
+query 使用概念版固定盐签名（与 `/youth/listen/rank` 同款，body 为空串）：`appid=3116` / `clientver=11621` / `type=1` / `uuid=-` / `userid` / `token` / `bp` / `dfid` / `mid`。
+
+**可选参数：**
+
+`bp`：上次同步断点（形如 `ot:ot2:mxid`），首次可留空；传入上传接口返回的 `data.bp` 可拉取增量记录。
+
+`type`：设备类型，默认 `1`（概念版手机端）。
+
+`userid` / `token`：默认取 cookie。
+
+`mid` / `dfid`：设备标识，默认取 cookie，可不传。
+
+响应要点：`data.bp` 为下次同步断点，`data.has_more` 表示是否还有更多，`data.songs[]` 为云端记录（`mxid` / `ot` / `pc` / `op`，含歌曲元数据 `info`）。
+
+**接口地址：** `/youth/playhistory/get`
+
+**调用例子：** `/youth/playhistory/get?cookie=token%3Dxxx%3Buserid%3D123` 或 `/youth/playhistory/get?cookie=token%3Dxxx%3Buserid%3D123&bp=1700000000%3A1699999999%3A12345678`
+
+### 概念版会员体系与听歌经验倍率速查
+
+会员身份分两大体系（数据来自 `batch_union_vipinfo` 与等级榜条目的 `vipinfo`）：
+
+**1. 主站会员（`vipinfo` / `main_vip`）关键字段**
+
+| 字段 | 含义 |
+|---|---|
+| `is_vip` / `vip_type` | 当前是否主站会员 / 会员类型 |
+| `user_type` | 当前会员身份码：`0`=非会员、`13`=普通(豪华)VIP、`21`=豪华/超级VIP、`149`=双卡超级、`64`/`5`=边缘编码 |
+| `user_y_type` | 年费身份码：`21`=年费超级、`13`/`5`=年费普通、`0`=非年费 —— 2.5× 倍率的判定特征 |
+| `m_type` / `y_type` | 月度 / 年度有效性 |
+| `m_y_endtime` / `vip_y_endtime` / `su_vip_y_endtime` | 各线年费到期时间 |
+| `su_vip_list[]` | 超级 VIP 有效段（`type:1` 常规段、`type:2` 补差段，可多段拼接） |
+| `dual_su_vip_begin_time` / `…_end_time` | 双卡超级时段（对应 `user_type=149`） |
+| `vip_clearday` / `m_clearday` / `su_vip_clearday` | 清零日（试用/到期清算时间点） |
+
+**2. 概念版业务会员（`busi_vip[]`，`busi_type:"concept"`）关键字段**
+
+| 字段 | 含义 |
+|---|---|
+| `product_type` | `svip`=概念版主会员；`tvip`=随 svip 附赠的副会员；`wvip`=随心畅听包（听歌权益类型，`busi_vip` 中少见） |
+| `is_vip` / `is_paid_vip` | **付费分水岭**：试用/赠送为 `1/0`（倍率掉回 1×），付费为 `1/1` |
+| `y_type` | 年费标记（`1`=年费） |
+| `vip_limit_quota` | `{"total":500}` svip 每日听歌配额；tvip 为 `{}` 不带 |
+| `tvip_remain_second` | tvip 剩余秒数倒计时（付费 svip 样本普遍附带） |
+| `latest_product_id` | 产品线指纹（月卡/年卡/升级包等）；**试用/赠送时为空串** |
+| `paid_vip_expire_time` | 付费到期时间（试用为空串） |
+
+v1 端点专属：`svip_level` / `svip_score`（概念版成长等级/积分，试用账号为 0）。
+
+**3. 听歌经验倍率四档判定（服务端逻辑，实测归纳）**
+
+| 倍率 | 身份 | 判定特征 |
+|---|---|---|
+| **1×** | 非会员；免费/试用概念版 VIP | `busi_vip.is_vip=1` 但 **`is_paid_vip=0`** 不加速 |
+| **1.5×** | 月度普通会员 | 主站 `user_type=13` 且 `user_y_type=0`；或概念版付费非年费（`is_paid_vip=1` 且 `y_type=0`） |
+| **2×** | 年费普通会员，或月度豪华/超级 VIP | `user_y_type=13`/`5`（年费普通）；或 `user_type=21` 且 `user_y_type=0`（超级月卡）；或概念版 `busi_vip.y_type=1`（年费） |
+| **2.5×** | 年费豪华/超级 VIP | `user_type=21` **且** `user_y_type=21`（`y_type=1`、`su_vip_list` 含有效段） |
+
+规律：付费 > 免费；年费 > 月费；豪华/超级 > 普通。月卡超级 VIP 与年费普通 VIP 同档（2×），只有年费豪华/超级 VIP 才到 2.5×。免费概念版 VIP 仅提供会员功能体验，**不加速**听歌值入账。
+
+倍率只作用于听歌值（`point`）获取，播放时长（`duration`）独立统计。本体系与 `/user/grade/info`（主站听歌等级）相互独立。
+
+### 概念新歌速递
+
+说明：获取「概念新歌速递」个性化推荐流（index_v3，无 Tab、无 `page/pagesize`，每批 50 条）
+
+**可选参数：**
+
+- `refresh_type`：0=自动刷新，1=手动/常规刷新，默认 1
+- `since_id`：续拉锚点，默认 0。可传上一批第一首歌曲的 songid，也可直接传上一批响应的 `data.session`（纯数字时间戳），服务端均接受
+- `session`：上一批响应里的 `data.session`
+- `user_type`：冷启动标记，默认 0
+- `has_cache`：客户端是否有本地缓存，默认 0
+- `need_subscribed`：首屏/自动刷新为 1，续拉为 0，默认 1
+- `language_ids`：语言/品类筛选
+- `tag_ids`：风格标签筛选（本页客户端不传）
+- `area_code`：地区码，默认 1
+- `history`：去重历史数组或 JSON 字符串
+- `userid` / `token`：登录态，默认取 cookie
+- `dfid` / `mid` / `device_id` / `qimei36`：设备标识，可省略
+
+**接口地址：** `/newsong/recommend`
+
+**调用例子：**
+
+- `/newsong/recommend`
+- `/newsong/recommend?refresh_type=1&since_id=0`
+- `/newsong/recommend?session=xxx&language_ids=1`
+
+**续拉与去重：**
+
+- 本接口没有 `page`，续拉就是「再请求一次」并带上 `since_id`（或 `session`）。以 `since_id=<上一批 session>` 连续续拉，每批 50 条且批次间无重复。
+- `history` 去重历史会真实生效：在 body 中传入 `[{ "t": "p", "h": ["<hash>"], "i": [<要排除的 songid>] }]`，被指定的歌曲不会出现在本批结果中。
+- 即使调用方自行去重，也建议按 `album_audio_id`（`mixId`）而非歌名去重，避免同名不同版本被误合并。
+
+> 该接口与 `/top/song`（5 Tab「新歌速递」，KMR）不是同一个接口：本接口无 Tab、无分页，每次返回一批新的推荐流。
 
 ## License
 
