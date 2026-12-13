@@ -9,7 +9,7 @@
 | 代码唯一源头 | PC `D:\_work\repos\kugou_api`（git，zxs 分支） | 开发、merge 上游、版本管理都在这里 |
 | NAS 部署副本 | `/volume2/docker/kugou_api` | docker build 输入（构建上下文），**非 Drive 同步区**，不含凭证 |
 | 凭证权威位置 | `/volume2/dev/data/api-secrets/nas/musicAPI/` | Drive 双向同步 ↔ PC `D:\_work\dev\data\api-secrets\nas\musicAPI\`；容器以 `:ro` 挂载其中的 `kugou_api.env` |
-| 定时脚本 | 仓库 `scripts/`（权威源）；NAS 运行副本 `/volume2/dev/shell/bin/` | DSM 任务计划调用的是运行副本 |
+| 定时脚本 | **不在本仓**。真源 `repos: dual-pc-infra/shell/`；NAS 运行副本 `/volume2/docker/shell/bin/`（Drive 域外） | 本仓 `scripts/` 已于 2026-12-13 删除（曾与运行副本双份漂移）；DSM 任务计划调用的是运行副本 |
 
 **凭证文件清单**（均在 `musicAPI/` 下）：
 
@@ -19,9 +19,9 @@
 | `kugou_cookie_header.txt` | 登录态 Cookie 种子 | `kugou_refresh.sh` 写回 | `kugou_refresh.sh` |
 | `kugou_token.json` | 三项核心凭证（token/userid/dfid/t1） | `kugou_refresh.sh` 写回 | `kugou_vip.sh` |
 | `kugou_token.txt` | Netscape 格式副本 | `kugou_refresh.sh` 写回 | 备用 |
-| `netease_cookie.txt` | 网易云 Cookie | `netease_refresh.sh`（每周五 08:25；刷新前自动备份到 backup/） | netease 脚本（已入库 scripts/） |
+| `netease_cookie.txt` | 网易云 Cookie | `netease_refresh.sh`（每周四 08:25；刷新前自动备份到 backup/，保留最近 8 份） | cookie-server（`:3002/netease`）与 netease 脚本 |
 
-> ⚠️ **定时脚本双副本**：`deploy.sh` 只覆盖 `/volume2/docker/kugou_api/scripts/`，**不会**更新 `/volume2/dev/shell/bin/` 运行副本。改了 `scripts/*.sh` 必须手动同步运行副本（`scp -O` 覆盖），否则 DSM 计划任务跑的还是旧逻辑。
+> ⚠️ **定时脚本与本仓 `deploy.sh` 无关**：本仓 `deploy.sh` 只管容器构建；定时脚本真源在 `repos: dual-pc-infra/shell/`，用该仓 `shell/deploy.wsl.sh` 下发到 `/volume2/docker/shell/`（不覆盖 `shell.env`）。**改脚本后不下发 = DSM 任务仍跑旧副本。**
 > ⚠️ 代码勿放 `/volume2/dev`（Drive 同步根会镜像回 PC）；NAS 部署目录由 `deploy.sh` 每次 `rm -rf` 清空重建。
 
 ## 2. 环境需求（NAS 侧）
@@ -99,7 +99,7 @@ DSM 任务计划（root）每日调度，脚本调 `127.0.0.1:3001`：
 |---|---|---|
 | 1 | 容器启动报 `Bind mount failed` | compose 挂载源（`docker-compose.yml` volumes）指向的凭证文件不存在——核对 `musicAPI/` 路径 |
 | 2 | 服务起了但登录态失效，容器内 `/app/.env` 权限 `000` | `chmod 644 .../musicAPI/kugou_api.env && docker restart kugou-api`（路线 A 的 deploy.sh 已内置幂等 chmod） |
-| 3 | 定时脚本报 `找不到 kugou_token.json` / `找不到 kugou_cookie_header.txt` | `/volume2/dev/shell/bin/` 运行副本路径过期，从仓库 `scripts/` 同步（scp -O） |
+| 3 | 定时脚本报 `找不到 kugou_token.json` / `找不到 kugou_cookie_header.txt` | 凭证文件缺失或路径不对：核对 `/volume2/dev/data/api-secrets/nas/musicAPI/`；脚本真源与下发方式见 `repos: dual-pc-infra/shell/README.md` |
 | 4 | Container Manager UI 报"容器undefined不存在"或显示旧状态 | CLI 重建容器后 UI 缓存失步：套件中心重启 Container Manager 即同步；确认实际状态用 `docker ps` |
 | 5 | WSL `docker build` 报 buildx activity permission denied | `DOCKER_BUILDKIT=0 docker build ...` 走传统 builder |
 | 6 | `scp` 报 `No such file or directory` | NAS SFTP 子系统不可用，加 `-O` |
