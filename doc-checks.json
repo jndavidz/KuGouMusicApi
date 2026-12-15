@@ -1,0 +1,17 @@
+{
+  "docs_subdir_allow": [
+    "agents"
+  ],
+  "docs_root_files_allow": [
+    "*.md",
+    "*.html",
+    ".nojekyll"
+  ],
+  "skip_paths": [
+    "CLAUDE.md",
+    "README.md",
+    "docs/README.md",
+    "docs/ERRORCODES.md",
+    "docs/_coverpage.md"
+  ]
+}
