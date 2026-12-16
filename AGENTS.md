@@ -12,7 +12,7 @@
 
 - **fork**：`upstream` = `MakcRe/KuGouMusicApi`，`origin` = `jndavidz/KuGouMusicApi`；本地工作分支 **`zxs`**（上游主干 `main`）。
 - **上游文档不改**：`README.md`、`CLAUDE.md`、`docs/README.md`、`docs/ERRORCODES.md`、`docs/_coverpage.md` 均为上游文件；**永不 push upstream**；同步只走 merge（`git fetch upstream && git merge upstream/main`），不 rebase。
-- 自研文档：[NAS 部署指南](docs/nas-build-guide.md) · [issue-tracker](docs/agents/issue-tracker.md) · [domain](docs/agents/domain.md)。
+- 自研文档：[NAS 部署指南](docs/nas-build-guide.md)。
 
 ## 3. 命令 / 门禁
 
@@ -25,8 +25,3 @@
 - 上游文档不改；永不 push upstream；同步 merge 不 rebase。
 - 账号 / 凭证 / Cookie 不入库、不入聊天。
 - commit 按文件精确 `git add`。
-
-## 5. Agent skills
-
-- Issue tracker：`.scratch/<feature>/`，规则见 `docs/agents/issue-tracker.md`。
-- Domain docs：`GLOSSARY.md`（本仓尚无 ADR，需要时新建），规则见 `docs/agents/domain.md`。
