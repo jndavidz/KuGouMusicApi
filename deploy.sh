@@ -11,8 +11,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
 cd "$REPO"
 
-echo ">>> [0/6] preflight（强制：compose 漂移 + 凭证检查，仓库为唯一权威）"
-bash deploy/preflight.sh || { echo "preflight 未通过，禁止构建/部署"; exit 1; }
+echo ">>> [0/6] preflight（强制：compose 漂移 + 凭证检查；镜像新鲜度在部署后复检）"
+PREFLIGHT_SKIP_IMAGE=1 bash deploy/preflight.sh || { echo "preflight 未通过，禁止构建/部署"; exit 1; }
 
 NAS="zxsadmin@10.10.10.2"
 NAS_DIR="/volume2/docker/kugou_api"
@@ -61,4 +61,6 @@ if [ -n "$CK" ]; then
   T1=$(curl -s --max-time 10 "http://10.10.10.2:3001/login/token?cookie=${CK}" | grep -o '"t1":"[^"]*"' | head -1)
   [ -n "$T1" ] && echo "    /login/token -> OK（凭证链路生效）" || echo "    !!! /login/token 失败，检查凭证"
 fi
+echo ">>> [7/6] 复检 preflight（镜像新鲜度 vs 仓库 HEAD）"
+bash deploy/preflight.sh
 echo "部署完成。"
