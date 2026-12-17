@@ -1,62 +1,64 @@
 #!/bin/bash
-# deploy.sh — PC 端执行（Git Bash）
-# 一条命令完成: PC 源码 → NAS 构建上下文 → Docker 构建 → 容器运行
+# deploy.sh — kugou_api NAS 部署（WSL 侧权威路径，2026-12-17 重写）。
 #
-# 前置条件:
-#   - SSH 密钥免密登录 zxsadmin@10.10.10.2（已配置）
-#   - NAS 上 docker compose 可用（Container Manager）
-#   - [可选] PC 装有 pnpm（与 NAS 版本一致），否则 lockfile 校验自动跳过
+# 纪律（全仓统一）：镜像构建必须在 WSL 侧、每次构建第一步强制 preflight、以仓库为唯一权威、
+# 杜绝版本漂移与更新未应用。旧版是 Windows Git Bash 脚本 + NAS 本地 compose --build（已废弃，
+# 备份为 deploy.sh.bak-winshell-20261217）。
 #
-# 使用: ./deploy.sh
+# 凭证（kugou_api.env / cookie）经 compose volume 只读挂载，不进构建上下文，无需传输。
+# 用法（WSL）：cd /mnt/d/_work/repos/kugou_api && bash deploy.sh
 set -euo pipefail
+REPO="$(cd "$(dirname "$0")" && pwd)"
+cd "$REPO"
 
-cd /d/_work/repos/kugou_api
+echo ">>> [0/6] preflight（强制：compose 漂移 + 凭证检查，仓库为唯一权威）"
+bash deploy/preflight.sh || { echo "preflight 未通过，禁止构建/部署"; exit 1; }
 
-# ── [1/3] 校验 pnpm-lock.yaml 与 package.json 一致性（可选）──
-# merge 上游后若 package.json 变更但 lockfile 未同步, NAS 构建会因
-# --frozen-lockfile 直接失败。本步在 PC 上先拦截, 避免白跑一次传输+构建。
-# --frozen-lockfile --lockfile-only 组合是纯校验: 一致则通过且不改文件, 不一致则报错。
+NAS="zxsadmin@10.10.10.2"
+NAS_DIR="/volume2/docker/kugou_api"
+DOCKER="/usr/local/bin/docker"
+IMAGE="kugou-api:latest"
+
+command -v docker >/dev/null 2>&1 || { echo "docker 不可用：请在 WSL 内运行本脚本"; exit 1; }
+echo ">>> docker: $(command -v docker)"
+
+echo ">>> [1/6] lockfile 一致性校验（防 --frozen-lockfile 构建失败）"
 if command -v pnpm >/dev/null 2>&1; then
-  PNPM="pnpm"
+  pnpm install --frozen-lockfile --lockfile-only && echo "    OK: package.json 与 pnpm-lock.yaml 一致"
 elif command -v corepack >/dev/null 2>&1; then
-  PNPM="corepack pnpm"
+  corepack pnpm install --frozen-lockfile --lockfile-only && echo "    OK: lockfile 一致"
 else
-  PNPM=""
-fi
-if [ -n "$PNPM" ]; then
-  echo ">>> [1/3] 校验 lockfile 一致性 ..."
-  $PNPM install --frozen-lockfile --lockfile-only
-  echo "    OK: package.json 与 pnpm-lock.yaml 一致"
-else
-  echo "!!! [1/3] 未检测到 pnpm/corepack, 跳过 lockfile 校验"
-  echo "!!!       若 package.json 变更过, 请先在 PC 执行: pnpm install --lockfile-only"
+  echo "    !!! 未检测到 pnpm/corepack，跳过（Dockerfile 内 --frozen-lockfile 会兜底校验）"
 fi
 
-# ── [2/3] 打包并传输构建上下文 ──
-# 排除: git 历史 / ZCode 会话 / node_modules / 敏感凭证(cookies.txt .env .env.example)
-# rm -rf 先清空 NAS 部署目录 → 保证 NAS 目录与 PC 仓库精确镜像(无残留模块)
-# chmod 644 幂等修复凭证 ACL（防止 Drive 同步重置权限导致容器内 .env 变 000）
-echo ">>> [2/3] 传输构建上下文并构建容器 ..."
-tar --exclude=.git --exclude=.zcode --exclude=node_modules \
-    --exclude=cookies.txt --exclude=.env --exclude=.env.example \
-    -cf - . | \
-  ssh -o BatchMode=yes zxsadmin@10.10.10.2 \
-    'set -e; \
-     chmod 644 /volume2/dev/data/api-secrets/nas/musicAPI/kugou_api.env; \
-     rm -rf /volume2/docker/kugou_api && mkdir -p /volume2/docker/kugou_api && \
-     tar -xf - -C /volume2/docker/kugou_api && \
-     cd /volume2/docker/kugou_api && /usr/local/bin/docker compose up -d --build'
+echo ">>> [2/6] WSL 侧 docker build $IMAGE（构建上下文 = 仓库根）"
+docker build -t "$IMAGE" . 2>&1 | tail -6
 
-# ── [3/3] 验证服务与凭证链路 ──
-echo ">>> [3/3] 验证服务与凭证链路 ..."
-sleep 2
-curl -s -o /dev/null -w "    http://10.10.10.2:3001/ -> HTTP %{http_code}\n" --max-time 5 http://10.10.10.2:3001/
-CK=$(cat /d/_work/dev/data/api-secrets/nas/musicAPI/kugou_cookie_header.txt | tr -d '\r\n ')
-T1=$(curl -s --max-time 10 "http://10.10.10.2:3001/login/token?cookie=${CK}" | grep -o '"t1":"[^"]*"' | head -1)
-if [ -n "$T1" ]; then
-  echo "    /login/token -> OK (凭证链路生效)"
-else
-  echo "    /login/token -> 失败! 检查凭证/设备身份" >&2
+echo ">>> [3/6] NAS 侧预留回滚 tag"
+ssh -o BatchMode=yes "$NAS" "$DOCKER tag $IMAGE kugou-api:previous 2>/dev/null || true"
+
+echo ">>> [4/6] 镜像传输 WSL→NAS（docker save | load；不走 wsl.exe，避免损坏二进制流）"
+docker save "$IMAGE" | ssh -o BatchMode=yes "$NAS" "$DOCKER load" 2>&1 | tail -2
+
+echo ">>> [5/6] 同步 compose（仓库为权威；凭证 volume 已指向 NAS 权威位置，不覆盖）并 up --no-build"
+scp -O -q -o BatchMode=yes docker-compose.yml "$NAS:$NAS_DIR/docker-compose.yml"
+ssh -o BatchMode=yes "$NAS" "cd $NAS_DIR && $DOCKER compose up -d --no-build"
+
+echo ">>> [6/6] 探活（3001 + 凭证链路）"
+for _ in $(seq 1 12); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://10.10.10.2:3001/ || true)
+  [ "$code" = "200" ] && break
+  sleep 3
+done
+echo "    http://10.10.10.2:3001/ -> HTTP $code"
+if [ "$code" != "200" ]; then
+  echo "探活失败 → 回滚上一镜像"
+  ssh -o BatchMode=yes "$NAS" "cd $NAS_DIR && $DOCKER tag kugou-api:previous $IMAGE && $DOCKER compose up -d --no-build"
   exit 1
 fi
-echo ">>> 部署完成"
+CK=$(cat /mnt/d/_work/dev/data/api-secrets/nas/musicAPI/kugou_cookie_header.txt 2>/dev/null | tr -d '\r\n ')
+if [ -n "$CK" ]; then
+  T1=$(curl -s --max-time 10 "http://10.10.10.2:3001/login/token?cookie=${CK}" | grep -o '"t1":"[^"]*"' | head -1)
+  [ -n "$T1" ] && echo "    /login/token -> OK（凭证链路生效）" || echo "    !!! /login/token 失败，检查凭证"
+fi
+echo "部署完成。"

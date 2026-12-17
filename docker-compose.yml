@@ -21,3 +21,10 @@ services:
       # （2026-09-03 凭证按项目归档进 musicAPI/ 子目录，Drive 双向同步，旧根路径已废弃）
       - /volume2/dev/data/api-secrets/nas/musicAPI/kugou_api.env:/app/.env:ro
 
+    # 日志滚动（2026-12-17 回写自 NAS 既有有效配置：仓库此前缺此段=真实漂移）
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
