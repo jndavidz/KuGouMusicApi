@@ -25,3 +25,7 @@
 - 上游文档不改；永不 push upstream；同步 merge 不 rebase。
 - 账号 / 凭证 / Cookie 不入库、不入聊天。
 - commit 按文件精确 `git add`。
+
+## 术语表
+
+- [GLOSSARY.md](GLOSSARY.md) — 仓库术语表
